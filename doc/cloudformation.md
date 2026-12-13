@@ -73,7 +73,7 @@ awsdac template.yaml --cfn-template --dac-file
    ```bash
    awsdac template.yaml --cfn-template --dac-file -o custom.yaml
    ```
-   The automatic `.png` extension logic does not modify this `-o` value, so `custom.yaml` is passed through unchanged.
+   With `--dac-file`, a `.yaml` or `.yml` value for `-o` names the DAC file, so `custom.yaml` gets the generated YAML and the initial diagram is written next to it as `custom.png`. Any other `-o` value names the diagram, and the DAC file takes the same base name with `.yaml`.
 
 2. **Edit the DAC file** (`custom.yaml`):
    - Adjust resource positioning

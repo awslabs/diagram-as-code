@@ -4,16 +4,17 @@
 package ctl
 
 import (
+	"bytes"
 	"image"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/awslabs/diagram-as-code/internal/definition"
 	"github.com/awslabs/diagram-as-code/internal/types"
+	"gopkg.in/yaml.v3"
 )
 
 func TestResizeImage(t *testing.T) {
@@ -374,6 +375,10 @@ func TestCreateDiagramOutputExtension(t *testing.T) {
 		{name: "dac file without extension", input: "../../examples/alb-ec2.yaml", output: "diagram", want: "diagram.png"},
 		{name: "dac file with custom extension", input: "../../examples/alb-ec2.yaml", output: "custom.yaml", want: "custom.yaml"},
 		{name: "cfn template without extension", input: "../../examples/vpc-subnet-ec2-cfn.yaml", cfnTemplate: true, dacFile: true, output: "diagram", want: "diagram.png", wantDacFile: "diagram.yaml"},
+		{name: "cfn template with png extension", input: "../../examples/vpc-subnet-ec2-cfn.yaml", cfnTemplate: true, dacFile: true, output: "diagram.png", want: "diagram.png", wantDacFile: "diagram.yaml"},
+		{name: "cfn template with yaml extension", input: "../../examples/vpc-subnet-ec2-cfn.yaml", cfnTemplate: true, dacFile: true, output: "custom.yaml", want: "custom.png", wantDacFile: "custom.yaml"},
+		{name: "cfn template with yml extension", input: "../../examples/vpc-subnet-ec2-cfn.yaml", cfnTemplate: true, dacFile: true, output: "custom.yml", want: "custom.png", wantDacFile: "custom.yml"},
+		{name: "cfn template with uppercase yaml extension", input: "../../examples/vpc-subnet-ec2-cfn.yaml", cfnTemplate: true, dacFile: true, output: "custom.YAML", want: "custom.png", wantDacFile: "custom.YAML"},
 	}
 
 	for _, tt := range tests {
@@ -401,28 +406,30 @@ func TestCreateDiagramOutputExtension(t *testing.T) {
 			if outputFile != want {
 				t.Errorf("outputFile = %q, want %q", outputFile, want)
 			}
-			if _, err := os.Stat(want); err != nil {
-				t.Errorf("output file not written: %v", err)
+			image, err := os.ReadFile(want)
+			if err != nil {
+				t.Fatalf("output file not written: %v", err)
+			}
+			if !bytes.HasPrefix(image, []byte("\x89PNG\r\n\x1a\n")) {
+				t.Errorf("output file %s is not a PNG image", want)
 			}
 			if tt.wantDacFile != "" {
-				// The DAC file is written by a goroutine that the caller cannot wait on.
-				waitForFile(t, filepath.Join(dir, tt.wantDacFile))
+				// The DAC file must still hold the generated YAML after the
+				// image has been written.
+				dacFile := filepath.Join(dir, tt.wantDacFile)
+				data, err := os.ReadFile(dacFile)
+				if err != nil {
+					t.Fatalf("DAC file not written: %v", err)
+				}
+				var dac TemplateStruct
+				if err := yaml.Unmarshal(data, &dac); err != nil {
+					t.Fatalf("DAC file %s is not YAML: %v", dacFile, err)
+				}
+				if _, ok := dac.Resources["Canvas"]; !ok {
+					t.Errorf("DAC file %s has no Canvas resource", dacFile)
+				}
 			}
 		})
-	}
-}
-
-func waitForFile(t *testing.T, path string) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if _, err := os.Stat(path); err == nil {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("file %s was not written", path)
-		}
-		time.Sleep(10 * time.Millisecond)
 	}
 }
 

@@ -134,7 +134,7 @@ func CreateDiagramFromCFnTemplate(inputfile string, outputfile *string, generate
 
 	if generateDacFile {
 		log.Info("--- Generate dac file from CloudFormation template ---")
-		go generateDacFileFromCFnTemplate(&template, *outputfile)
+		generateDacFileFromCFnTemplate(&template, dacOutputPath(outputfile))
 	}
 
 	if opts != nil && opts.EmbedYAML {
@@ -375,16 +375,33 @@ func associateCFnChildren(template *TemplateStruct, ds definition.DefinitionStru
 	}
 }
 
-func generateDacFileFromCFnTemplate(template *TemplateStruct, outputfile string) {
+// dacOutputPath returns the path that --dac-file writes the generated DAC
+// file to, and changes outputfile so that the diagram image never goes to the
+// same path. When -o names a YAML file (custom.yaml), that file is the DAC
+// file and the image is written next to it as custom.png. Any other -o value
+// stays the image path, and the DAC file takes its base name with .yaml.
+func dacOutputPath(outputfile *string) string {
+	if *outputfile == "" {
+		*outputfile = "output.png"
+	}
+	ext := filepath.Ext(*outputfile)
+	base := strings.TrimSuffix(*outputfile, ext)
+	switch strings.ToLower(ext) {
+	case ".yaml", ".yml":
+		dacFile := *outputfile
+		*outputfile = base + ".png"
+		return dacFile
+	}
+	return base + ".yaml"
+}
+
+func generateDacFileFromCFnTemplate(template *TemplateStruct, outputYamlFile string) {
 
 	yamlData, err := yaml.Marshal(template)
 	if err != nil {
 		log.Errorf("Error while marshaling data: %v", err)
 		return
 	}
-
-	outputBase := strings.TrimSuffix(outputfile, filepath.Ext(outputfile))
-	outputYamlFile := outputBase + ".yaml"
 
 	err = os.WriteFile(outputYamlFile, yamlData, 0644)
 	if err != nil {
