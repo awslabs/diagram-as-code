@@ -245,14 +245,14 @@ The reordering must occur after all links are registered but before layout calcu
 
 ```
 1. associateChildren()      // Add children to resources
-2. associateLinks()          // Register all links
+2. loadLinks()               // Register links in YAML order
 3. reorderChildrenByLinks()  // ← NEW: Reorder based on links
 4. canvas.Scale()            // Calculate layout positions
 ```
 
 ### Processing Rules
 
-- **Each link is processed exactly once** - No iteration needed
+- **Each link is processed once**, in the order it appears in the YAML `Links` list
 - **Only resources with UnorderedChildren=true are reordered**
 - **BorderChildren are treated as if links originate from their parent**
 - **Edge cases:**
