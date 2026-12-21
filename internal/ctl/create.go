@@ -871,8 +871,8 @@ func convertLabel(label *LinkLabel) (*types.LinkLabel, error) {
 	return r, nil
 }
 
-func loadLinks(template *TemplateStruct, resources map[string]*types.Resource) error {
-
+func loadLinks(template *TemplateStruct, resources map[string]*types.Resource) ([]*types.Link, error) {
+	links := make([]*types.Link, 0, len(template.Links))
 	for _, v := range template.Links {
 		sourceResource, ok := resources[v.Source]
 		if !ok {
@@ -899,18 +899,18 @@ func loadLinks(template *TemplateStruct, resources map[string]*types.Resource) e
 			var err error
 			lineColor, err = stringToColor(v.LineColor)
 			if err != nil {
-				return fmt.Errorf("failed to parse line color: %w", err)
+				return nil, fmt.Errorf("failed to parse line color: %w", err)
 			}
 		}
 
 		// Convert positions (empty string and "auto" both become WINDROSE_AUTO)
 		sourcePosition, err := types.ConvertWindrose(v.SourcePosition)
 		if err != nil {
-			return fmt.Errorf("failed to convert source windrose position: %w", err)
+			return nil, fmt.Errorf("failed to convert source windrose position: %w", err)
 		}
 		targetPosition, err := types.ConvertWindrose(v.TargetPosition)
 		if err != nil {
-			return fmt.Errorf("failed to convert target windrose position: %w", err)
+			return nil, fmt.Errorf("failed to convert target windrose position: %w", err)
 		}
 
 		link := new(types.Link).Init(source, sourcePosition, v.SourceArrowHead, target, targetPosition, v.TargetArrowHead, lineWidth, lineColor)
@@ -919,49 +919,50 @@ func loadLinks(template *TemplateStruct, resources map[string]*types.Resource) e
 		if v.Labels.SourceRight != nil {
 			label, err := convertLabel(v.Labels.SourceRight)
 			if err != nil {
-				return fmt.Errorf("failed to convert source right label: %w", err)
+				return nil, fmt.Errorf("failed to convert source right label: %w", err)
 			}
 			link.Labels.SourceRight = label
 		}
 		if v.Labels.SourceLeft != nil {
 			label, err := convertLabel(v.Labels.SourceLeft)
 			if err != nil {
-				return fmt.Errorf("failed to convert source left label: %w", err)
+				return nil, fmt.Errorf("failed to convert source left label: %w", err)
 			}
 			link.Labels.SourceLeft = label
 		}
 		if v.Labels.TargetRight != nil {
 			label, err := convertLabel(v.Labels.TargetRight)
 			if err != nil {
-				return fmt.Errorf("failed to convert target right label: %w", err)
+				return nil, fmt.Errorf("failed to convert target right label: %w", err)
 			}
 			link.Labels.TargetRight = label
 		}
 		if v.Labels.TargetLeft != nil {
 			label, err := convertLabel(v.Labels.TargetLeft)
 			if err != nil {
-				return fmt.Errorf("failed to convert target left label: %w", err)
+				return nil, fmt.Errorf("failed to convert target left label: %w", err)
 			}
 			link.Labels.TargetLeft = label
 		}
 		if v.Labels.AutoRight != nil {
 			label, err := convertLabel(v.Labels.AutoRight)
 			if err != nil {
-				return fmt.Errorf("failed to convert auto right label: %w", err)
+				return nil, fmt.Errorf("failed to convert auto right label: %w", err)
 			}
 			link.Labels.AutoRight = label
 		}
 		if v.Labels.AutoLeft != nil {
 			label, err := convertLabel(v.Labels.AutoLeft)
 			if err != nil {
-				return fmt.Errorf("failed to convert auto left label: %w", err)
+				return nil, fmt.Errorf("failed to convert auto left label: %w", err)
 			}
 			link.Labels.AutoLeft = label
 		}
 		source.AddLink(link)
 		target.AddLink(link)
+		links = append(links, link)
 	}
-	return nil
+	return links, nil
 }
 
 func IsURL(str string) bool {

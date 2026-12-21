@@ -155,7 +155,8 @@ func CreateDiagramFromDacFile(inputfile string, outputfile *string, opts *Create
 	checkUnusedResources(&template)
 
 	log.Info("Add Links section")
-	if err := loadLinks(&template, resources); err != nil {
+	links, err := loadLinks(&template, resources)
+	if err != nil {
 		return fmt.Errorf("failed to load links: %w", err)
 	}
 
@@ -163,12 +164,7 @@ func CreateDiagramFromDacFile(inputfile string, outputfile *string, opts *Create
 	log.Info("Reorder children based on links")
 	canvas, exists := resources["Canvas"]
 	if exists {
-		// Collect all links from all resources
-		var allLinks []*types.Link
-		for _, resource := range resources {
-			allLinks = append(allLinks, resource.GetLinks()...)
-		}
-		types.ReorderChildrenByLinks(canvas, allLinks)
+		types.ReorderChildrenByLinks(canvas, links)
 	}
 
 	if err := createDiagram(resources, outputfile, opts); err != nil {
